@@ -1,0 +1,9 @@
+[application]
+name = "ggb-converter"
+default_platform = "web"
+
+[web.app]
+title = "GeoGebra to JSON"
+
+[web.watcher]
+watch_path = ["src"]
