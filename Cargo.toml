@@ -1,0 +1,52 @@
+[package]
+name = "ggb-converter"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "Converts GeoGebra files to JSON and back"
+license = "MIT"
+repository = "https://github.com/Servus-Altissimi/ggb-converter"
+
+[features]
+default = ["gui"]
+gui = [
+    "dep:dioxus",
+    "dep:wasm-bindgen",
+    "dep:wasm-bindgen-futures",
+    "dep:js-sys",
+    "dep:web-sys",
+]
+
+[lib]
+name = "ggb_converter"
+path = "src/lib.rs"
+
+[[bin]]
+name = "ggb-converter"
+path = "src/main.rs"
+required-features = ["gui"]
+
+[[bin]]
+name = "ggb-cli"
+path = "src/bin/ggb-cli.rs"
+
+[dependencies]
+serde_json = { version = "1", features = ["preserve_order"] }
+quick-xml  = "0.36"
+zip        = { version = "0.6", default-features = false, features = ["deflate"] }
+base64     = "0.22"
+
+dioxus               = { version = "0.7", features = ["web"], optional = true }
+wasm-bindgen         = { version = "0.2", optional = true }
+wasm-bindgen-futures = { version = "0.4", optional = true }
+js-sys               = { version = "0.3", optional = true }
+web-sys  = { version = "0.3", optional = true, features = [
+    "Blob", "BlobPropertyBag", "Url",
+    "Element", "HtmlElement", "HtmlBodyElement",
+    "Document", "Window", "Node",
+    "Navigator", "Clipboard",
+] }
+
+[profile.release]
+opt-level = 3
+lto       = true
