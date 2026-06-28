@@ -15,7 +15,8 @@ struct Def<'a> {
     tag: &'static str,
     value: &'a Value,
     creates: Vec<&'a str>,
-    uses: Vec<String>,
+    /// The formulas that may mention other objects.
+    formulas: Vec<&'a str>,
 }
 
 pub fn ordered(node: &Map<String, Value>) -> Vec<(&str, &Value)> {
@@ -24,13 +25,13 @@ pub fn ordered(node: &Map<String, Value>) -> Vec<(&str, &Value)> {
         tag: "expression",
         value: e,
         creates: vec![text(e, "@label")],
-        uses: names(text(e, "@exp")),
+        formulas: vec![text(e, "@exp")],
     });
     let commands = list("command").iter().map(|c| Def {
         tag: "command",
         value: c,
         creates: ["output", "o"].iter().flat_map(|key| args(c, key)).filter(|label| !label.is_empty()).collect(),
-        uses: args(c, "input").into_iter().flat_map(names).collect(),
+        formulas: args(c, "input"),
     });
     let derived: Vec<Def> = expressions.chain(commands).collect();
     let created: HashSet<&str> = derived.iter().flat_map(|d| d.creates.iter().copied()).collect();
@@ -42,7 +43,7 @@ pub fn ordered(node: &Map<String, Value>) -> Vec<(&str, &Value)> {
         if created.contains(label) {
             styles.insert(label, e);
         } else {
-            defs.push(Def { tag: "element", value: e, creates: vec![label], uses: Vec::new() });
+            defs.push(Def { tag: "element", value: e, creates: vec![label], formulas: Vec::new() });
         }
     }
     defs.extend(derived);
@@ -60,14 +61,17 @@ pub fn ordered(node: &Map<String, Value>) -> Vec<(&str, &Value)> {
 fn build_order(defs: &[Def]) -> Vec<usize> {
     let mut creator = HashMap::new();
     for (i, def) in defs.iter().enumerate() {
-        for &label in &def.creates {
+        for &label in def.creates.iter().filter(|label| !label.is_empty()) {
             creator.entry(label).or_insert(i);
         }
     }
     let needs: Vec<HashSet<usize>> = defs
         .iter()
         .enumerate()
-        .map(|(i, def)| def.uses.iter().filter_map(|n| creator.get(n.as_str()).copied()).filter(|&n| n != i).collect())
+        .map(|(i, def)| {
+            let used = creator.iter().filter(|(label, _)| def.formulas.iter().any(|f| mentions(f, label)));
+            used.map(|(_, &n)| n).filter(|&n| n != i).collect()
+        })
         .collect();
 
     let mut placed = vec![false; defs.len()];
@@ -93,11 +97,12 @@ fn args<'a>(node: &'a Value, key: &str) -> Vec<&'a str> {
     attrs.into_iter().map(|(_, v)| v).collect()
 }
 
-/// The object names a formula mentions.
-fn names(formula: &str) -> Vec<String> {
-    formula
-        .split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
-        .filter(|w| !w.is_empty())
-        .map(String::from)
-        .collect()
+/// Whether a formula has the label as a whole name, so `A` is not found in `A'`, `A_{1}` or `AB`.
+fn mentions(formula: &str, label: &str) -> bool {
+    let in_name = |c: char| c.is_alphanumeric() || c == '_';
+    formula.match_indices(label).any(|(at, _)| {
+        let before = formula[..at].chars().next_back();
+        let after = formula[at + label.len()..].chars().next();
+        !before.is_some_and(in_name) && !after.is_some_and(|c| in_name(c) || c == '\'')
+    })
 }

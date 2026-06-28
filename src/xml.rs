@@ -204,7 +204,7 @@ fn attributes(tag: &str, node: &Map<String, Value>) -> String {
     } else {
         attrs.sort_by_key(|(key, _)| rank(order, key));
     }
-    attrs.iter().map(|(key, v)| format!(" {}=\"{}\"", &key[1..], escape_attr(v.as_str().unwrap_or("")))).collect()
+    attrs.iter().map(|(key, v)| format!(" {}=\"{}\"", &key[1..], escape_attr(&text_of(v)))).collect()
 }
 
 fn children<'a>(tag: &str, node: &'a Map<String, Value>) -> Vec<(&'a str, &'a Value)> {
@@ -230,5 +230,6 @@ fn escape(text: &str) -> String {
 }
 
 fn escape_attr(text: &str) -> String {
-    escape(text).replace('"', "&quot;")
+    // a reader turns a raw line break in an attribute into a space
+    escape(text).replace('"', "&quot;").replace('\n', "&#10;").replace('\r', "&#13;").replace('\t', "&#9;")
 }

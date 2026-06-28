@@ -55,3 +55,41 @@ fn rejects_other_input() {
     assert!(json_to_ggb("[]").is_err());
     assert!(json_to_ggb("{").is_err());
 }
+
+#[test]
+fn keeps_numbers_and_bools() {
+    let xml =
+        xml(&json!({ "element": { "@label": "A", "coords": { "@x": 1, "@y": 2.5 }, "fixed": { "@val": true } } }));
+    assert!(xml.contains(r#"<coords x="1" y="2.5"/>"#), "{xml}");
+    assert!(xml.contains(r#"<fixed val="true"/>"#), "{xml}");
+}
+
+#[test]
+fn keeps_line_breaks_in_scripts() {
+    let xml = xml(&json!({ "element": { "@label": "b", "ggbscript": { "@val": "SetValue(a, 1)\nZoomIn(2)" } } }));
+    assert!(xml.contains("SetValue(a, 1)&#10;ZoomIn(2)"), "{xml}");
+}
+
+#[test]
+fn orders_by_any_label() {
+    for label in ["A'", "α", "r_{1}", "M"] {
+        let xml = xml(&json!({
+            "expression": { "@label": "g", "@exp": format!("2 x({label})") },
+            "command": { "@name": "Rotate", "input": { "@a0": "(1, 0)", "@a1": "90°" }, "output": { "@a0": label } }
+        }));
+        assert!(position(&xml, "<command") < position(&xml, "<expression"), "{label}: {xml}");
+    }
+}
+
+#[test]
+fn longer_label_is_another_object() {
+    let xml = xml(&json!({
+        "expression": [{ "@label": "g", "@exp": "x(A')" }, { "@label": "h", "@exp": "r_{1} + 1" }],
+        "command": [
+            { "@name": "Point", "input": { "@a0": "g" }, "output": { "@a0": "A" } },
+            { "@name": "Length", "input": { "@a0": "h" }, "output": { "@a0": "r" } }
+        ]
+    }));
+    assert!(position(&xml, r#"label="g""#) < position(&xml, "<command"));
+    assert!(position(&xml, r#"label="h""#) < position(&xml, "<command"));
+}
